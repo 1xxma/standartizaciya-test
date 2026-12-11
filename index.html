@@ -164,8 +164,11 @@
     margin-bottom: 8px;
     font-size: 15.5px;
   }
+  button.opt { width: 100%; text-align: left; }
   .opt.yes { border-color: var(--ok-line); background: #f4fbf7; }
   .opt.no { color: #8a8176; }
+  .opt.picked { border-color: #1c1916; background: #fff; }
+  .opt.bad { border-color: #e4b2ac; background: #fdeceb; color: var(--ink); }
   .tick {
     flex: 0 0 22px;
     height: 22px;
@@ -178,6 +181,49 @@
     color: #8a8176;
   }
   .opt.yes .tick { background: var(--ok); color: white; }
+  .opt.bad .tick { background: #a33b32; color: white; }
+  .verdict {
+    border-radius: 14px;
+    padding: 12px 14px;
+    font-size: 18px;
+    font-weight: 700;
+    margin-bottom: 12px;
+  }
+  .verdict.ok { background: var(--ok-bg); color: var(--ok); }
+  .verdict.bad { background: #fdeceb; color: #8d2e28; }
+  .short {
+    width: 100%;
+    min-height: 96px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--card);
+    padding: 12px 14px;
+    resize: vertical;
+    margin-bottom: 8px;
+  }
+  .check {
+    width: 100%;
+    border: 0;
+    border-radius: 14px;
+    background: var(--dark);
+    color: #f7f3ea;
+    padding: 14px 12px;
+    font-size: 16px;
+    margin-top: 4px;
+  }
+  .check:disabled { opacity: 0.45; }
+  .match-row { display: grid; gap: 6px; margin-bottom: 10px; }
+  .match-row b { font-size: 15px; }
+  .match-row select {
+    width: 100%;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--card);
+    padding: 12px;
+    font-size: 15px;
+  }
+  .match-row.good select { border-color: var(--ok-line); background: var(--ok-bg); }
+  .match-row.bad select { border-color: #e4b2ac; background: #fdeceb; }
   .pair {
     display: grid;
     grid-template-columns: 1fr 1.15fr;
@@ -205,6 +251,7 @@
     padding: 14px 12px;
     font-size: 16px;
   }
+  .nav button:disabled { opacity: 0.4; }
   .nav .next, .wide.go {
     background: var(--dark);
     color: #f7f3ea;
@@ -242,15 +289,15 @@
   </div>
   <div id="home">
     <input class="search" id="search" type="search" placeholder="Слова с экрана теста" enterkeyhint="search" autocomplete="off">
-    <p class="lead" id="lead">На компьютере из этого списка берут 20 вопросов. Здесь ответ открыт сразу, внизу — как это запомнить.</p>
+    <p class="lead" id="lead">На компьютере из этого списка берут 20 вопросов. Здесь ты отвечаешь сама: сразу видно, верно или нет. Поиск по словам с экрана по-прежнему открывает ответ сразу.</p>
     <div class="actions" id="actions">
       <button class="btn" id="start" type="button">
         <b>20 вопросов, как на экзамене</b>
-        <span>Случайный набор. Ответ на каждом экране сразу.</span>
+        <span>Случайный набор. Сначала твой ответ, потом верно или неверно.</span>
       </button>
       <button class="btn alt" id="all" type="button">
         <b>Все вопросы по порядку</b>
-        <span>Все карточки по темам из файла, без случайного отбора.</span>
+        <span>Тоже с проверкой: сама выбираешь ответ.</span>
       </button>
     </div>
     <div class="list" id="hits"></div>
@@ -688,7 +735,7 @@ const BANK = [
     options: ["Верно", "Неверно"],
     correct: [1],
     answer: "Неверно. Её создают <b>параллельно</b> с разработкой и ведут на всём жизненном цикле: от создания до ликвидации.",
-    hint: "«После сдачи» — типичная ловушка. Верный наречие: параллельно."
+    hint: "«После сдачи» — типичная ловушка. Нужное слово: параллельно."
   },
   {
     id: "tf-gost-r",
@@ -725,8 +772,22 @@ const hits = document.getElementById("hits");
 const actions = document.getElementById("actions");
 const lead = document.getElementById("lead");
 
+const ACCEPT = {
+  std: [["добровольн"], ["многократ"]],
+  gost: [["государствен"]],
+  open: [["совместим", "интеропераб", "производител", "вместе", "разных"]],
+  def: [["совместим", "взаимозамен", "безопасност", "качеств"]],
+  it: [["совместим", "переносим", "интеропераб"]],
+  "cert-what": [["обязательн"], ["добровольн"]],
+  "eco-name": [["экологическ"]],
+  inkom: [["тендер", "конкурс"]],
+  "td-part": [["создан", "внедрен", "сопровожд", "жизнен", "ликвидац", "модерниз"]]
+};
+
 let queue = [];
 let index = 0;
+let practice = true;
+let state = [];
 
 function norm(s) {
   return s.toLowerCase().replace(/ё/g, "е").replace(/\s+/g, " ").trim();
@@ -779,12 +840,35 @@ function renderHits() {
   ).join("");
 }
 
-function start(list) {
+function sameSet(a, b) {
+  if (a.length !== b.length) return false;
+  const s = new Set(a);
+  return b.every(x => s.has(x));
+}
+
+function shortOk(item, text) {
+  const n = norm(text);
+  const groups = ACCEPT[item.id];
+  if (!n || !groups) return false;
+  return groups.every(g => g.some(k => n.includes(norm(k))));
+}
+
+function blankState(item) {
+  const row = { sel: [], text: "", pairs: [], done: false, ok: false, order: null };
+  if (item.pairs) {
+    row.order = shuffle(item.pairs.map((_, i) => i));
+    row.pairs = item.pairs.map(() => "");
+  }
+  return row;
+}
+
+function start(list, asPractice) {
   queue = list;
   index = 0;
+  practice = asPractice;
+  state = list.map(blankState);
   home.classList.add("hidden");
   quiz.classList.remove("hidden");
-  hint.classList.remove("hidden");
   homeBtn.classList.remove("hidden");
   renderCard();
 }
@@ -798,33 +882,153 @@ function shuffle(list) {
   return a;
 }
 
+function grade(item, st) {
+  if (item.options) {
+    st.ok = st.sel.length > 0 && sameSet(st.sel, item.correct);
+  } else if (item.pairs) {
+    st.ok = item.pairs.every((_, i) => String(st.pairs[i]) === String(i));
+  } else {
+    st.ok = shortOk(item, st.text);
+  }
+  st.done = true;
+}
+
+function optionClass(item, st, i) {
+  const picked = st.sel.includes(i);
+  const yes = item.correct.includes(i);
+  if (!practice) return yes ? "yes" : "no";
+  if (!st.done) return picked ? "picked" : "";
+  if (yes) return "yes";
+  if (picked) return "bad";
+  return "no";
+}
+
+function tickMark(item, st, i) {
+  const picked = st.sel.includes(i);
+  const yes = item.correct.includes(i);
+  if (!practice) return yes ? "✓" : "";
+  if (!st.done) return picked ? "•" : "";
+  if (yes) return "✓";
+  if (picked) return "✕";
+  return "";
+}
+
 function renderCard() {
   const item = queue[index];
+  const st = state[index];
   title.textContent = `${index + 1} / ${queue.length}`;
-  hintText.textContent = item.hint;
+  const showHint = !practice || st.done;
+  hint.classList.toggle("hidden", !showHint);
+  if (showHint) hintText.textContent = item.hint;
   const pct = ((index + 1) / queue.length) * 100;
-  let body = "";
-  if (item.options) {
-    body = item.options.map((text, i) => {
-      const yes = item.correct.includes(i);
-      return `<div class="opt ${yes ? "yes" : "no"}"><span class="tick">${yes ? "✓" : ""}</span><span>${text}</span></div>`;
-    }).join("");
-  } else if (item.pairs) {
-    body = item.pairs.map(p => `<div class="pair"><div>${p[0]}</div><div>${p[1]}</div></div>`).join("");
-  }
   const last = index === queue.length - 1;
+  let body = "";
+  let extra = "";
+
+  if (item.options) {
+    const tag = practice && !st.done ? "button" : "div";
+    body = item.options.map((text, i) => {
+      const cls = optionClass(item, st, i);
+      const type = tag === "button" ? ` type="button" data-i="${i}"` : "";
+      return `<${tag} class="opt ${cls}"${type}><span class="tick">${tickMark(item, st, i)}</span><span>${text}</span></${tag}>`;
+    }).join("");
+    if (practice && !st.done && item.kind === "multi") {
+      extra = `<button class="check" type="button" id="check" ${st.sel.length ? "" : "disabled"}>Проверить</button>`;
+    }
+  } else if (item.pairs) {
+    if (!practice || st.done) {
+      body = item.pairs.map(p => `<div class="pair"><div>${p[0]}</div><div>${p[1]}</div></div>`).join("");
+    } else {
+      const choices = st.order.map(i => `<option value="${i}">${item.pairs[i][1]}</option>`).join("");
+      body = item.pairs.map((p, i) => `
+        <div class="match-row">
+          <b>${p[0]}</b>
+          <select data-left="${i}">
+            <option value="">Выбери соответствие</option>
+            ${choices}
+          </select>
+        </div>`).join("");
+      extra = `<button class="check" type="button" id="check">Проверить</button>`;
+    }
+  } else if (practice && !st.done) {
+    body = `<textarea class="short" id="short" placeholder="Напиши ответ своими словами">${st.text}</textarea>`;
+    extra = `<button class="check" type="button" id="check">Проверить</button>
+      <button class="ghost" type="button" id="reveal">Не знаю, показать ответ</button>`;
+  }
+
+  let verdict = "";
+  let answer = "";
+  if (!practice || st.done) {
+    if (practice) {
+      verdict = `<div class="verdict ${st.ok ? "ok" : "bad"}">${st.ok ? "Ответ верный" : "Ответ неверный"}</div>`;
+    }
+    answer = `<div class="answer"><div class="label">Правильный ответ</div><p>${item.answer}</p></div>`;
+  }
+
+  const canNext = !practice || st.done;
   quiz.innerHTML = `
     <div class="progress"><i style="width:${pct}%"></i></div>
     <div class="meta"><span class="kind">${KIND[item.kind]}</span><span>${item.topic}</span></div>
     <h2 class="q">${item.q}</h2>
-    <div class="answer"><div class="label">Правильный ответ</div><p>${item.answer}</p></div>
+    ${verdict}
+    ${answer}
     ${body}
+    ${extra}
     <div class="nav">
       <button type="button" id="prev" ${index === 0 ? "disabled" : ""}>Назад</button>
-      <button class="next" type="button" id="next">${last ? "Готово" : "Дальше"}</button>
+      <button class="next" type="button" id="next" ${canNext ? "" : "disabled"}>${last ? "Готово" : "Дальше"}</button>
     </div>`;
+
+  quiz.querySelectorAll("button.opt").forEach(btn => {
+    btn.onclick = () => {
+      const i = Number(btn.dataset.i);
+      if (item.kind === "multi") {
+        st.sel = st.sel.includes(i) ? st.sel.filter(x => x !== i) : st.sel.concat(i);
+        renderCard();
+      } else {
+        st.sel = [i];
+        grade(item, st);
+        renderCard();
+        window.scrollTo(0, 0);
+      }
+    };
+  });
+  quiz.querySelectorAll("select").forEach(sel => {
+    const i = Number(sel.dataset.left);
+    if (st.pairs[i] !== "") sel.value = st.pairs[i];
+    sel.onchange = () => { st.pairs[i] = sel.value; };
+  });
+  const check = document.getElementById("check");
+  if (check) {
+    check.onclick = () => {
+      if (item.pairs) {
+        quiz.querySelectorAll("select").forEach(sel => {
+          st.pairs[Number(sel.dataset.left)] = sel.value;
+        });
+        if (st.pairs.some(v => v === "")) return;
+      }
+      if (item.kind === "short") st.text = document.getElementById("short").value;
+      if (item.kind === "multi" && !st.sel.length) return;
+      grade(item, st);
+      renderCard();
+      window.scrollTo(0, 0);
+    };
+  }
+  const reveal = document.getElementById("reveal");
+  if (reveal) {
+    reveal.onclick = () => {
+      st.text = document.getElementById("short").value;
+      st.ok = false;
+      st.done = true;
+      renderCard();
+      window.scrollTo(0, 0);
+    };
+  }
+  const short = document.getElementById("short");
+  if (short) short.oninput = () => { st.text = short.value; };
   document.getElementById("prev").onclick = () => { if (index > 0) { index--; renderCard(); window.scrollTo(0, 0); } };
   document.getElementById("next").onclick = () => {
+    if (!canNext) return;
     if (last) { renderDone(); return; }
     index++;
     renderCard();
@@ -836,16 +1040,22 @@ function renderCard() {
 function renderDone() {
   hint.classList.add("hidden");
   title.textContent = "Готово";
+  const good = state.filter(s => s.ok).length;
+  const total = queue.length;
+  const head = practice ? `${good} из ${total} верно` : "Набор пройден";
+  const text = practice
+    ? "Неверные можно пройти ещё раз: возьми новый набор или открой все вопросы по порядку."
+    : "Можно взять 20 случайных и ответить уже самой.";
   quiz.innerHTML = `
     <div class="done">
-      <h2>Набор пройден</h2>
-      <p class="lead">Можно взять другие 20 случайных или найти формулировку через поиск.</p>
+      <h2>${head}</h2>
+      <p class="lead">${text}</p>
       <div class="actions">
-        <button class="btn" id="again" type="button"><b>Другие 20</b><span>Новый случайный набор.</span></button>
+        <button class="btn" id="again" type="button"><b>Другие 20</b><span>Новый случайный набор, снова с проверкой.</span></button>
         <button class="btn alt" id="back" type="button"><b>К поиску</b><span>Если на экране теста другая формулировка.</span></button>
       </div>
     </div>`;
-  document.getElementById("again").onclick = () => start(shuffle(BANK).slice(0, 20));
+  document.getElementById("again").onclick = () => start(shuffle(BANK).slice(0, 20), true);
   document.getElementById("back").onclick = showHome;
   fitHint();
 }
@@ -859,12 +1069,12 @@ hits.addEventListener("click", (e) => {
   const q = norm(search.value);
   const found = BANK.filter(item => hay(item).includes(q));
   const pos = found.findIndex(item => item.id === btn.dataset.id);
-  start(found);
+  start(found, false);
   index = Math.max(0, pos);
   renderCard();
 });
-document.getElementById("start").onclick = () => start(shuffle(BANK).slice(0, 20));
-document.getElementById("all").onclick = () => start(BANK.slice());
+document.getElementById("start").onclick = () => start(shuffle(BANK).slice(0, 20), true);
+document.getElementById("all").onclick = () => start(BANK.slice(), true);
 homeBtn.onclick = showHome;
 </script>
 </body>
