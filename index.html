@@ -351,11 +351,11 @@
   </div>
   <div id="home">
     <input class="search" id="search" type="search" placeholder="Слова с экрана теста" enterkeyhint="search" autocomplete="off">
-    <p class="lead" id="lead">В 20 вопросах ответ пишешь сама, без вариантов. В полном списке выбираешь из похожих формулировок. В конце оценка от 2 до 5.</p>
+    <p class="lead" id="lead">В 20 вопросах текстовые ответы пишешь сама. Вопросы с вариантами по-прежнему выбираешь. В конце оценка от 2 до 5.</p>
     <div class="actions" id="actions">
       <button class="btn" id="start" type="button">
         <b>20 случайных вопросов</b>
-        <span>Пишешь ответ своими словами. Подсказку можно открыть, если застряла. В конце оценка.</span>
+        <span>Текстовые — своими словами. Остальные — выбор ответа. В конце оценка.</span>
       </button>
       <button class="btn alt" id="all" type="button">
         <b>Все вопросы по порядку</b>
@@ -1121,8 +1121,12 @@ function shuffle(list) {
   return a;
 }
 
+function typing(item) {
+  return writeMode && item.kind === "wording";
+}
+
 function grade(item, st) {
-  if (writeMode) {
+  if (typing(item)) {
     st.ok = shortOk(item, st.text);
   } else if (item.options) {
     st.ok = st.sel.length > 0 && sameSet(st.sel, item.correct);
@@ -1175,10 +1179,11 @@ function renderCard() {
   let body = "";
   let extra = "";
   const revealed = !practice || st.done;
-  const ask = writeMode && item.writeQ ? item.writeQ : item.q;
-  const showClues = clues.length && (!writeMode || revealed || st.peek);
+  const ask = item.q;
+  const byHand = typing(item);
+  const showClues = clues.length && (!byHand || revealed || st.peek);
 
-  if (writeMode && practice) {
+  if (byHand) {
     const typed = st.text || "";
     if (!st.done) {
       body = `<textarea class="short" id="short" placeholder="Напиши ответ своими словами">${esc(typed)}</textarea>`;
@@ -1243,11 +1248,11 @@ function renderCard() {
     ? `<div class="clues"><span>Слова</span>${clues.map(c => `<i>${c}</i>`).join("")}</div>`
     : "";
   const canNext = !practice || st.done;
-  const kindLabel = writeMode ? "свой ответ" : KIND[item.kind];
+  const kindLabel = byHand ? "свой ответ" : KIND[item.kind];
   quiz.innerHTML = `
     <div class="progress"><i style="width:${pct}%"></i></div>
     <div class="meta"><span class="kind">${sessionName ? sessionName + " · " : ""}${kindLabel}</span><span>${item.topic}</span></div>
-    <h2 class="q">${(writeMode && !revealed && !st.peek) ? ask : emphasize(ask, clues)}</h2>
+    <h2 class="q">${(byHand && !revealed && !st.peek) ? ask : emphasize(ask, clues)}</h2>
     ${clueHtml}
     ${verdict}
     ${answer}
@@ -1280,18 +1285,18 @@ function renderCard() {
   const check = document.getElementById("check");
   if (check) {
     check.onclick = () => {
-      if (!writeMode && item.pairs) {
+      if (!byHand && item.pairs) {
         quiz.querySelectorAll("select").forEach(sel => {
           st.pairs[Number(sel.dataset.left)] = sel.value;
         });
         if (st.pairs.some(v => v === "")) return;
       }
-      if (writeMode) {
+      if (byHand) {
         const field = document.getElementById("short");
         st.text = field ? field.value : st.text;
         if (!norm(st.text)) return;
       }
-      if (item.kind === "multi" && !writeMode && !st.sel.length) return;
+      if (item.kind === "multi" && !byHand && !st.sel.length) return;
       grade(item, st);
       renderCard();
       window.scrollTo(0, 0);
@@ -1334,7 +1339,7 @@ function renderDone() {
         <h2>Ответы открыты</h2>
         <p class="lead">Это был просмотр по поиску. Чтобы получить оценку, пройди 20 вопросов или весь список.</p>
         <div class="actions">
-          <button class="btn" id="again" type="button"><b>20 случайных вопросов</b><span>Ответ своими словами и оценка в конце.</span></button>
+          <button class="btn" id="again" type="button"><b>20 случайных вопросов</b><span>Текстовые пишешь сама, остальные выбираешь.</span></button>
           <button class="btn alt" id="back" type="button"><b>К поиску</b><span>Другая формулировка с экрана.</span></button>
         </div>
       </div>`;
@@ -1362,7 +1367,7 @@ function renderDone() {
       <p class="scale">5 — от 85% · 4 — от 70% · 3 — от 50% · ниже 50% — оценка 2</p>
       ${misses}
       <div class="actions">
-        <button class="btn" id="again" type="button"><b>Другие 20</b><span>Снова пишешь ответы сама.</span></button>
+        <button class="btn" id="again" type="button"><b>Другие 20</b><span>Текстовые снова своими словами.</span></button>
         ${retry}
         <button class="btn alt" id="back" type="button"><b>К поиску</b><span>Если на экране теста другая формулировка.</span></button>
       </div>
