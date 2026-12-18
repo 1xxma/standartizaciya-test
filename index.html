@@ -238,6 +238,68 @@
     font-size: 14.5px;
   }
   .pair div:last-child { background: var(--ok-bg); border-color: var(--ok-line); }
+  .pair.bad div:last-child { background: #fdeceb; border-color: #e4b2ac; }
+  .clues {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    margin: -2px 0 14px;
+  }
+  .clues span {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #8a5a12;
+  }
+  .clues i {
+    font-style: normal;
+    background: var(--hint);
+    border-radius: 99px;
+    padding: 3px 8px;
+    font-size: 13px;
+  }
+  mark {
+    background: transparent;
+    color: inherit;
+    font-weight: 750;
+    text-decoration: underline;
+    text-decoration-color: var(--mark);
+    text-underline-offset: 3px;
+  }
+  .why {
+    display: block;
+    margin-top: 4px;
+    font-size: 13px;
+    line-height: 1.3;
+    color: var(--muted);
+  }
+  .opt.yes .why { color: #0c6b4c; }
+  .remember { margin-top: 8px; font-size: 15px; }
+  .report { padding-top: 8px; }
+  .mark-big {
+    font-size: 84px;
+    line-height: 0.9;
+    margin: 0;
+    letter-spacing: -0.05em;
+  }
+  .mark-big.g5, .mark-big.g4 { color: var(--ok); }
+  .mark-big.g3 { color: #8a5a12; }
+  .mark-big.g2 { color: #8d2e28; }
+  .pass { margin: 8px 0 0; font-size: 22px; letter-spacing: -0.03em; }
+  .pass.ok { color: var(--ok); }
+  .pass.bad { color: #8d2e28; }
+  .scale { color: var(--muted); font-size: 13px; margin: 8px 0 0; }
+  .misses { margin-top: 16px; display: grid; gap: 8px; }
+  .miss {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 12px 14px;
+  }
+  .miss b { display: block; font-size: 14px; margin-bottom: 4px; }
+  .miss p { margin: 0; font-size: 14.5px; line-height: 1.35; }
   .nav {
     display: grid;
     grid-template-columns: 1fr 1.4fr;
@@ -289,19 +351,19 @@
   </div>
   <div id="home">
     <input class="search" id="search" type="search" placeholder="Слова с экрана теста" enterkeyhint="search" autocomplete="off">
-    <p class="lead" id="lead">На компьютере из этого списка берут 20 вопросов. Здесь ты отвечаешь сама: сразу видно, верно или нет. Поиск по словам с экрана по-прежнему открывает ответ сразу.</p>
+    <p class="lead" id="lead">Оба режима одинаковые. Выбираешь формулировку или отмечаешь верный и неверный ответ. Под вопросом слова, в ответе они подчёркнуты. В конце оценка от 2 до 5.</p>
     <div class="actions" id="actions">
       <button class="btn" id="start" type="button">
-        <b>20 вопросов, как на экзамене</b>
-        <span>Случайный набор. Сначала твой ответ, потом верно или неверно.</span>
+        <b>20 случайных вопросов</b>
+        <span>Как на экзамене: формулировка или верный и неверный ответ, слова-подсказки, оценка в конце.</span>
       </button>
       <button class="btn alt" id="all" type="button">
         <b>Все вопросы по порядку</b>
-        <span>Тоже с проверкой: сама выбираешь ответ.</span>
+        <span>Весь список тем же способом: формулировка или верный и неверный ответ, затем оценка.</span>
       </button>
     </div>
     <div class="list" id="hits"></div>
-    <p class="note">В исходном файле были только формулировки тем, без ключа. Ответы сверены с 162-ФЗ, 184-ФЗ и ГОСТ серии 19. Если на экзамене другие варианты, ориентируйся на выделенные слова.</p>
+    <p class="note">Оценка: 5 от 85%, 4 от 70%, 3 от 50%, ниже — 2. Три и выше — тест сдан. Поиск по словам с экрана по-прежнему сразу открывает ответ.</p>
   </div>
   <div id="quiz" class="hidden"></div>
 </div>
@@ -316,10 +378,16 @@ const BANK = [
   {
     id: "std",
     topic: "Что такое стандарт",
-    kind: "short",
+    kind: "wording",
     q: "Что такое стандарт?",
+    options: [
+      "Документ для добровольного и многократного применения: характеристики объекта, правила и принципы",
+      "Обязательный закон, который заменяет технический регламент",
+      "Сертификат, который выдаёт испытательная лаборатория",
+      "Разовый приказ руководителя предприятия"
+    ],
+    correct: [0],
     answer: "Документ, в котором для <b>добровольного и многократного</b> применения установлены общие характеристики объекта стандартизации, а также правила и общие принципы в отношении него.",
-    plain: "Документ для добровольного и многократного применения: характеристики, правила и принципы.",
     hint: "Два слова: «добровольно» и «многократно». Стандарт — не разовый приказ, а документ, которым пользуются снова и снова. Определение из 162-ФЗ."
   },
   {
@@ -340,8 +408,15 @@ const BANK = [
   {
     id: "gost",
     topic: "Буквы ГОСТ",
-    kind: "short",
+    kind: "wording",
     q: "Что обозначают буквы ГОСТ в аббревиатуре стандартов?",
+    options: [
+      "Государственный стандарт. ГОСТ — межгосударственный, ГОСТ Р — национальный стандарт России",
+      "Готовая отраслевая система требований только для заводов",
+      "Главный орган стандартизации и техники",
+      "Группа обязательных технических условий на один товар"
+    ],
+    correct: [0],
     answer: "«<b>Государственный стандарт</b>». По статусу: <b>ГОСТ</b> — межгосударственный стандарт (страны СНГ), <b>ГОСТ Р</b> — национальный стандарт России.",
     hint: "Буква Р = Россия. Нет буквы Р — стандарт общий, межгосударственный. Сами буквы ГОСТ читаются как «государственный стандарт»."
   },
@@ -444,16 +519,30 @@ const BANK = [
   {
     id: "open",
     topic: "Открытые системы",
-    kind: "short",
+    kind: "wording",
     q: "В чём заключается преимущество открытых систем?",
+    options: [
+      "Средства разных производителей работают вместе: совместимость и переносимость программ и данных",
+      "Система закрыта и работает только у одного поставщика",
+      "Исходный код обязательно публикуют в интернете",
+      "В такой системе нет стандартов и правил"
+    ],
+    correct: [0],
     answer: "Средства <b>разных производителей работают вместе</b>: совместимость, переносимость программ и данных, возможность наращивать систему по частям.",
     hint: "«Открыто» = можно пристыковать чужое. Одно слово на экзамен: интероперабельность. Закрытая система запирает тебя на одном поставщике."
   },
   {
     id: "def",
     topic: "Определение деятельности",
-    kind: "short",
+    kind: "wording",
     q: "Стандартизация — деятельность по установлению правил и характеристик для обеспечения…",
+    options: [
+      "совместимости, взаимозаменяемости, безопасности и качества",
+      "обязательности всех ГОСТов для любой организации",
+      "замены законов техническими регламентами",
+      "секретности сведений о продукции"
+    ],
+    correct: [0],
     answer: "…<b>совместимости, взаимозаменяемости, безопасности, качества</b> и упорядоченности в производстве и обращении продукции, а также роста конкурентоспособности.",
     hint: "Окончание фразы держи как «чтобы стыковалось, заменялось и было безопасно». Четыре якоря: совместимость, взаимозаменяемость, безопасность, качество."
   },
@@ -475,8 +564,15 @@ const BANK = [
   {
     id: "it",
     topic: "Стандарты ИТ",
-    kind: "short",
+    kind: "wording",
     q: "Национальные и международные стандарты в сфере средств информационных технологий направлены на…",
+    options: [
+      "совместимость, переносимость программ и данных и взаимодействие открытых систем",
+      "только шифрование и сертификацию во ФСБ",
+      "замену программистов текстом стандарта",
+      "запрет любого иностранного программного обеспечения"
+    ],
+    correct: [0],
     answer: "…<b>совместимость и переносимость</b> программных и технических средств, их совместную работу (интероперабельность) и открытые системы.",
     hint: "Два глагола: «стыкуется» и «переносится». Программа с одной машины понимает другую, данные не заперты у одного поставщика."
   },
@@ -515,8 +611,15 @@ const BANK = [
   {
     id: "cert-what",
     topic: "Что такое сертификация",
-    kind: "short",
+    kind: "wording",
     q: "Что такое сертификация и на какой основе она может проводиться?",
+    options: [
+      "Подтверждение соответствия органом по сертификации: обязательная или добровольная",
+      "Разработка национального стандарта техническим комитетом",
+      "Проверка, которую проводит только сам производитель",
+      "Замена технического регламента сертификатом"
+    ],
+    correct: [0],
     answer: "Подтверждение соответствия <b>органом по сертификации</b>. Основа — <b>обязательная</b> (если этого требует закон) или <b>добровольная</b> (по желанию заявителя). База — 184-ФЗ «О техническом регулировании».",
     hint: "Сертификат выдаёт третья сторона, не сам завод. Две полки: «надо по закону» и «сами захотели». Закон про это — 184, не 162."
   },
@@ -599,8 +702,15 @@ const BANK = [
   {
     id: "eco-name",
     topic: "Экологическая сертификация",
-    kind: "short",
+    kind: "wording",
     q: "Какая сертификация является формой официального признания того, что продукция, услуги или процессы соответствуют экологическим критериям и стандартам?",
+    options: [
+      "Экологическая сертификация",
+      "Сертификация средств защиты информации",
+      "Обязательная пожарная сертификация",
+      "Сертификация в системе ИНКОМТЕХСЕРТ"
+    ],
+    correct: [0],
     answer: "<b>Экологическая сертификация</b> (как правило, добровольная; подтверждается экомаркировкой).",
     hint: "Вопрос уже содержит ответ: речь про экологические критерии — значит, экологическая сертификация. Не путай с санитарным заключением."
   },
@@ -622,16 +732,30 @@ const BANK = [
   {
     id: "inkom",
     topic: "ИНКОМТЕХСЕРТ",
-    kind: "short",
+    kind: "wording",
     q: "Преимуществом сертификации в системе ИНКОМТЕХСЕРТ является возможность для участия…",
+    options: [
+      "в конкурсах и тендерах на поставку средств информационно-коммуникационных технологий",
+      "в экспорте продукции военного назначения",
+      "в замене Росстандарта другой организацией",
+      "в лицензировании шифровальных средств через ФСБ"
+    ],
+    correct: [0],
     answer: "…в <b>конкурсах и тендерах</b> на поставку средств информационно-коммуникационных технологий и для подтверждения качества такой продукции заказчику. ИНКОМТЕХСЕРТ — система добровольной сертификации в области ИКТ.",
     hint: "Разбери имя: ИНКОМ — инфокоммуникации, ТЕХ — технологии, СЕРТ — сертификация. Выгода одной фразой: с сертификатом пускают в тендер на ИКТ."
   },
   {
     id: "td-part",
     topic: "Техдокументация в проекте",
-    kind: "short",
+    kind: "wording",
     q: "Техническая документация является составляющей проекта по…",
+    options: [
+      "созданию, внедрению, сопровождению, модернизации и ликвидации информационной системы",
+      "только печати тиража национального стандарта",
+      "сертификации средств криптографической защиты",
+      "отмене технического задания после сдачи системы"
+    ],
+    correct: [0],
     answer: "…<b>созданию, внедрению, сопровождению, модернизации и ликвидации</b> информационной системы на всём жизненном цикле.",
     hint: "Пять глаголов жизни системы: создать, внедрить, сопровождать, модернизировать, ликвидировать. Документы идут рядом с системой, а не «когда уже всё готово»."
   },
@@ -759,7 +883,45 @@ const BANK = [
   }
 ];
 
-const KIND = { single: "один ответ", multi: "несколько ответов", tf: "верно / неверно", short: "короткий ответ", match: "соответствие" };
+const KIND = { single: "один ответ", multi: "несколько ответов", tf: "верно / неверно", wording: "формулировка", match: "соответствие" };
+
+const CLUES = {
+  std: ["документ", "добровольно", "многократно"],
+  "who-dev": ["техкомитет", "Росстандарт"],
+  gost: ["государственный", "ГОСТ Р"],
+  goals: ["экономика", "оборона", "качество"],
+  law: ["162-ФЗ"],
+  intl: ["IDT", "MOD", "NEQ"],
+  actors: ["Росстандарт", "комитет", "апелляция"],
+  stage: ["проект", "обсуждение"],
+  telecom: ["МСЭ", "электросвязь"],
+  open: ["совместимость", "производители"],
+  def: ["совместимость", "безопасность", "качество"],
+  principle: ["добровольность"],
+  it: ["переносимость", "совместимость"],
+  fstec: ["защита", "экспорт", "ФСБ"],
+  iso27001: ["27001"],
+  "cert-what": ["обязательная", "добровольная"],
+  "cert-goal": ["соответствие", "выбор"],
+  objects: ["продукция", "процесс", "система"],
+  "cert-people": ["заявитель", "орган", "лаборатория"],
+  "cert-steps": ["заявка", "испытания", "контроль"],
+  szi: ["ФСТЭК", "ФСБ"],
+  "eco-name": ["экологическая"],
+  "eco-org": ["Листок жизни"],
+  inkom: ["тендер", "ИКТ"],
+  "td-part": ["создание", "внедрение", "ликвидация"],
+  "td-when": ["договор", "сертификат", "проверка"],
+  "td-how": ["параллельно"],
+  "stages-doc": ["19.102"],
+  "prog-docs": ["спецификация", "текст", "задание"],
+  "ops-docs": ["формуляр", "оператор", "системный"],
+  "tf-voluntary": ["добровольное"],
+  "tf-crypto": ["ФСБ", "шифр"],
+  "tf-after": ["параллельно"],
+  "tf-gost-r": ["ГОСТ Р", "Россия"],
+  "tf-replace": ["не заменяет"]
+};
 
 const home = document.getElementById("home");
 const quiz = document.getElementById("quiz");
@@ -788,6 +950,7 @@ let queue = [];
 let index = 0;
 let practice = true;
 let state = [];
+let sessionName = "";
 
 function norm(s) {
   return s.toLowerCase().replace(/ё/g, "е").replace(/\s+/g, " ").trim();
@@ -846,15 +1009,28 @@ function sameSet(a, b) {
   return b.every(x => s.has(x));
 }
 
-function shortOk(item, text) {
-  const n = norm(text);
-  const groups = ACCEPT[item.id];
-  if (!n || !groups) return false;
-  return groups.every(g => g.some(k => n.includes(norm(k))));
+function cluesOf(item) {
+  return CLUES[item.id] || [];
+}
+
+function emphasize(text, clues) {
+  const words = (clues || []).slice().sort((a, b) => b.length - a.length);
+  let out = String(text);
+  words.forEach(word => {
+    const stem = word.length > 8 && !/[0-9]/.test(word) ? word.slice(0, 8) : word;
+    const esc = stem.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const re = new RegExp(esc + "[а-яё]*", "gi");
+    out = out.replace(re, (m, offset, str) => {
+      const before = str.slice(Math.max(0, offset - 6), offset);
+      if (before.includes("mark") || before.endsWith("<")) return m;
+      return "<mark>" + m + "</mark>";
+    });
+  });
+  return out;
 }
 
 function blankState(item) {
-  const row = { sel: [], text: "", pairs: [], done: false, ok: false, order: null };
+  const row = { sel: [], pairs: [], done: false, ok: false, order: null, peek: false };
   if (item.pairs) {
     row.order = shuffle(item.pairs.map((_, i) => i));
     row.pairs = item.pairs.map(() => "");
@@ -862,11 +1038,22 @@ function blankState(item) {
   return row;
 }
 
-function start(list, asPractice) {
-  queue = list;
+function prepare(item) {
+  if (!item.options) return item;
+  const order = shuffle(item.options.map((_, i) => i));
+  return {
+    ...item,
+    options: order.map(i => item.options[i]),
+    correct: item.correct.map(i => order.indexOf(i))
+  };
+}
+
+function start(list, asPractice, name) {
+  queue = list.map(prepare);
   index = 0;
   practice = asPractice;
-  state = list.map(blankState);
+  sessionName = name || "";
+  state = queue.map(blankState);
   home.classList.add("hidden");
   quiz.classList.remove("hidden");
   homeBtn.classList.remove("hidden");
@@ -888,9 +1075,17 @@ function grade(item, st) {
   } else if (item.pairs) {
     st.ok = item.pairs.every((_, i) => String(st.pairs[i]) === String(i));
   } else {
-    st.ok = shortOk(item, st.text);
+    st.ok = false;
   }
   st.done = true;
+}
+
+function rate(good, total) {
+  const p = total ? good / total : 0;
+  if (p >= 0.85) return { n: 5, name: "Отлично", pass: true };
+  if (p >= 0.7) return { n: 4, name: "Хорошо", pass: true };
+  if (p >= 0.5) return { n: 3, name: "Удовлетворительно", pass: true };
+  return { n: 2, name: "Неудовлетворительно", pass: false };
 }
 
 function optionClass(item, st, i) {
@@ -916,33 +1111,48 @@ function tickMark(item, st, i) {
 function renderCard() {
   const item = queue[index];
   const st = state[index];
+  const clues = cluesOf(item);
   title.textContent = `${index + 1} / ${queue.length}`;
-  const showHint = !practice || st.done;
+  const showHint = !practice || st.done || st.peek;
   hint.classList.toggle("hidden", !showHint);
   if (showHint) hintText.textContent = item.hint;
   const pct = ((index + 1) / queue.length) * 100;
   const last = index === queue.length - 1;
   let body = "";
   let extra = "";
+  const revealed = !practice || st.done;
 
   if (item.options) {
     const tag = practice && !st.done ? "button" : "div";
     body = item.options.map((text, i) => {
       const cls = optionClass(item, st, i);
       const type = tag === "button" ? ` type="button" data-i="${i}"` : "";
-      return `<${tag} class="opt ${cls}"${type}><span class="tick">${tickMark(item, st, i)}</span><span>${text}</span></${tag}>`;
+      const yes = item.correct.includes(i);
+      const shown = revealed && yes ? emphasize(text, clues) : text;
+      const why = revealed && yes && clues.length
+        ? `<span class="why">Держи слова: ${clues.join(" · ")}</span>`
+        : "";
+      return `<${tag} class="opt ${cls}"${type}><span class="tick">${tickMark(item, st, i)}</span><span>${shown}${why}</span></${tag}>`;
     }).join("");
     if (practice && !st.done && item.kind === "multi") {
       extra = `<button class="check" type="button" id="check" ${st.sel.length ? "" : "disabled"}>Проверить</button>`;
     }
   } else if (item.pairs) {
-    if (!practice || st.done) {
-      body = item.pairs.map(p => `<div class="pair"><div>${p[0]}</div><div>${p[1]}</div></div>`).join("");
+    if (practice && st.done) {
+      body = item.pairs.map((p, i) => {
+        const good = String(st.pairs[i]) === String(i);
+        const chosen = item.pairs[Number(st.pairs[i])] ? item.pairs[Number(st.pairs[i])][1] : "нет ответа";
+        const right = emphasize(p[1], clues);
+        const shown = good ? right : `${chosen}<span class="why">Верно: ${right}</span>`;
+        return `<div class="pair ${good ? "" : "bad"}"><div>${emphasize(p[0], clues)}</div><div>${shown}</div></div>`;
+      }).join("");
+    } else if (!practice) {
+      body = item.pairs.map(p => `<div class="pair"><div>${emphasize(p[0], clues)}</div><div>${emphasize(p[1], clues)}</div></div>`).join("");
     } else {
       const choices = st.order.map(i => `<option value="${i}">${item.pairs[i][1]}</option>`).join("");
       body = item.pairs.map((p, i) => `
         <div class="match-row">
-          <b>${p[0]}</b>
+          <b>${emphasize(p[0], clues)}</b>
           <select data-left="${i}">
             <option value="">Выбери соответствие</option>
             ${choices}
@@ -950,26 +1160,30 @@ function renderCard() {
         </div>`).join("");
       extra = `<button class="check" type="button" id="check">Проверить</button>`;
     }
-  } else if (practice && !st.done) {
-    body = `<textarea class="short" id="short" placeholder="Напиши ответ своими словами">${st.text}</textarea>`;
-    extra = `<button class="check" type="button" id="check">Проверить</button>
-      <button class="ghost" type="button" id="reveal">Не знаю, показать ответ</button>`;
+  }
+
+  if (practice && !st.done && !st.peek) {
+    extra += `<button class="ghost" type="button" id="peek">Подсказка к ответу</button>`;
   }
 
   let verdict = "";
   let answer = "";
-  if (!practice || st.done) {
+  if (revealed) {
     if (practice) {
       verdict = `<div class="verdict ${st.ok ? "ok" : "bad"}">${st.ok ? "Ответ верный" : "Ответ неверный"}</div>`;
     }
-    answer = `<div class="answer"><div class="label">Правильный ответ</div><p>${item.answer}</p></div>`;
+    answer = `<div class="answer"><div class="label">Правильный ответ</div><p>${emphasize(item.answer, clues)}</p><p class="remember">${item.hint}</p></div>`;
   }
 
+  const clueHtml = clues.length
+    ? `<div class="clues"><span>Слова</span>${clues.map(c => `<i>${c}</i>`).join("")}</div>`
+    : "";
   const canNext = !practice || st.done;
   quiz.innerHTML = `
     <div class="progress"><i style="width:${pct}%"></i></div>
-    <div class="meta"><span class="kind">${KIND[item.kind]}</span><span>${item.topic}</span></div>
-    <h2 class="q">${item.q}</h2>
+    <div class="meta"><span class="kind">${sessionName ? sessionName + " · " : ""}${KIND[item.kind]}</span><span>${item.topic}</span></div>
+    <h2 class="q">${emphasize(item.q, clues)}</h2>
+    ${clueHtml}
     ${verdict}
     ${answer}
     ${body}
@@ -1007,25 +1221,19 @@ function renderCard() {
         });
         if (st.pairs.some(v => v === "")) return;
       }
-      if (item.kind === "short") st.text = document.getElementById("short").value;
       if (item.kind === "multi" && !st.sel.length) return;
       grade(item, st);
       renderCard();
       window.scrollTo(0, 0);
     };
   }
-  const reveal = document.getElementById("reveal");
-  if (reveal) {
-    reveal.onclick = () => {
-      st.text = document.getElementById("short").value;
-      st.ok = false;
-      st.done = true;
+  const peek = document.getElementById("peek");
+  if (peek) {
+    peek.onclick = () => {
+      st.peek = true;
       renderCard();
-      window.scrollTo(0, 0);
     };
-  }
-  const short = document.getElementById("short");
-  if (short) short.oninput = () => { st.text = short.value; };
+  };
   document.getElementById("prev").onclick = () => { if (index > 0) { index--; renderCard(); window.scrollTo(0, 0); } };
   document.getElementById("next").onclick = () => {
     if (!canNext) return;
@@ -1039,23 +1247,51 @@ function renderCard() {
 
 function renderDone() {
   hint.classList.add("hidden");
-  title.textContent = "Готово";
+  title.textContent = "Результат";
   const good = state.filter(s => s.ok).length;
   const total = queue.length;
-  const head = practice ? `${good} из ${total} верно` : "Набор пройден";
-  const text = practice
-    ? "Неверные можно пройти ещё раз: возьми новый набор или открой все вопросы по порядку."
-    : "Можно взять 20 случайных и ответить уже самой.";
+  if (!practice) {
+    quiz.innerHTML = `
+      <div class="done">
+        <h2>Ответы открыты</h2>
+        <p class="lead">Это был просмотр по поиску. Чтобы получить оценку, пройди 20 вопросов или весь список.</p>
+        <div class="actions">
+          <button class="btn" id="again" type="button"><b>20 случайных вопросов</b><span>Формулировки, верный и неверный ответ, оценка в конце.</span></button>
+          <button class="btn alt" id="back" type="button"><b>К поиску</b><span>Другая формулировка с экрана.</span></button>
+        </div>
+      </div>`;
+    document.getElementById("again").onclick = () => start(shuffle(BANK).slice(0, 20), true, "20 случайных");
+    document.getElementById("back").onclick = showHome;
+    fitHint();
+    return;
+  }
+  const mark = rate(good, total);
+  const pct = total ? Math.round((good / total) * 100) : 0;
+  const missed = queue.filter((_, i) => !state[i].ok);
+  const misses = missed.length
+    ? `<div class="misses"><p class="lead">Что поправить</p>${missed.map(item =>
+        `<div class="miss"><b>${item.topic}</b><p>${emphasize(item.answer, cluesOf(item))}</p></div>`
+      ).join("")}</div>`
+    : `<p class="lead">Все ответы верные.</p>`;
+  const retry = missed.length
+    ? `<button class="btn alt" id="retry" type="button"><b>Повторить ошибки</b><span>${missed.length} ${missed.length % 10 === 1 && missed.length % 100 !== 11 ? "вопрос" : missed.length % 10 >= 2 && missed.length % 10 <= 4 && (missed.length % 100 < 12 || missed.length % 100 > 14) ? "вопроса" : "вопросов"} ещё раз, с подсказками.</span></button>`
+    : "";
   quiz.innerHTML = `
-    <div class="done">
-      <h2>${head}</h2>
-      <p class="lead">${text}</p>
+    <div class="report">
+      <p class="mark-big g${mark.n}">${mark.n}</p>
+      <h2 class="pass ${mark.pass ? "ok" : "bad"}">${mark.pass ? "Тест сдан" : "Тест не сдан"}</h2>
+      <p class="lead">${mark.name}. ${good} из ${total} верно, ${pct}%.</p>
+      <p class="scale">5 — от 85% · 4 — от 70% · 3 — от 50% · ниже 50% — оценка 2</p>
+      ${misses}
       <div class="actions">
-        <button class="btn" id="again" type="button"><b>Другие 20</b><span>Новый случайный набор, снова с проверкой.</span></button>
+        <button class="btn" id="again" type="button"><b>Другие 20</b><span>Новый случайный набор: те же правила и новая оценка.</span></button>
+        ${retry}
         <button class="btn alt" id="back" type="button"><b>К поиску</b><span>Если на экране теста другая формулировка.</span></button>
       </div>
     </div>`;
-  document.getElementById("again").onclick = () => start(shuffle(BANK).slice(0, 20), true);
+  document.getElementById("again").onclick = () => start(shuffle(BANK).slice(0, 20), true, "20 случайных");
+  const retryBtn = document.getElementById("retry");
+  if (retryBtn) retryBtn.onclick = () => start(missed, true, sessionName);
   document.getElementById("back").onclick = showHome;
   fitHint();
 }
@@ -1073,8 +1309,8 @@ hits.addEventListener("click", (e) => {
   index = Math.max(0, pos);
   renderCard();
 });
-document.getElementById("start").onclick = () => start(shuffle(BANK).slice(0, 20), true);
-document.getElementById("all").onclick = () => start(BANK.slice(), true);
+document.getElementById("start").onclick = () => start(shuffle(BANK).slice(0, 20), true, "20 случайных");
+document.getElementById("all").onclick = () => start(BANK.slice(), true, "Все вопросы");
 homeBtn.onclick = showHome;
 </script>
 </body>
